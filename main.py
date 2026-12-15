@@ -8,16 +8,20 @@ from PyQt6.QtGui import QColor, QPalette
 from pathlib import Path
 
 # --- UI: edit freely -------------------------------------------------------------
-WINDOW_WIDTH = 600          # fixed width of the frameless window
-CONTENT_MARGINS = (4, 0, 4, 4)
-SWATCH_LABEL_WIDTH = 220    # keeps the colour chips in one column
+# Spacing follows the golden ratio: each gap is the one before it x 1.618 (3, 5, 8, 13).
+GOLDEN_RATIO = 1.618
+GAP_TIGHT = 3             # label to colour chip, and between the palette controls
+GAP_ROW = round(GAP_TIGHT * GOLDEN_RATIO)           # 5:  between swatch rows
+GAP_SECTION = round(GAP_TIGHT * GOLDEN_RATIO ** 2)  # 8:  controls to swatch list; window padding
+GAP_PANEL = round(GAP_TIGHT * GOLDEN_RATIO ** 3)    # 13: colour picker to side panel
+WINDOW_PADDING = (GAP_SECTION, GAP_ROW, GAP_SECTION, GAP_SECTION)  # left, top (under the title bar), right, bottom
+SWATCH_LABEL_WIDTH = 212    # widest row text ("Secondary: #FFFFFF; ...") is 206 px in Segoe UI 9
 SWATCH_PREVIEW_SIZE = 16
 SWATCH_BORDER = "#3a3a44"
 PALETTE_MODES = ["Current", "Editorial", "Mathematical"]
-PALETTE_ROLES = ["Primary", "Accent", "Secondary", "Light", "Dark"]  # Must match generate_palette()'s keys.
-HIDE_PICKER_PREVIEW = True  # Qt's dialog draws its own colour preview; set False to show it.
+PALETTE_ROLES = ["Primary", "Accent", "Secondary", "Light", "Dark"]  # Top to bottom; must match generate_palette()'s keys.
+HIDE_PICKER_PREVIEW = True  # Qt's dialog draws its own colour preview; False shows it.
 # ---------------------------------------------------------------------------------
-
 
 class MainWindow(QMainWindow):
     customColorsUpdated = pyqtSignal(list)
@@ -25,7 +29,7 @@ class MainWindow(QMainWindow):
     def __init__(self, *args, **kwargs):
         super().__init__( *args, **kwargs)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
-        self.setFixedWidth(WINDOW_WIDTH)
+        # No fixed size: the window opens at the size of its contents, set by the layout and WINDOW_PADDING.
         self.thread = ''
         self.ret_dir = ''
         self.dir_search = QFileDialog(self)
@@ -35,18 +39,17 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(centralWidget)
         mainLayout = QVBoxLayout()
         centralWidget.setLayout(mainLayout)
-        mainLayout.setContentsMargins(0,4,0,0)
+        mainLayout.setContentsMargins(0, 0, 0, 0)
+        mainLayout.setSpacing(0)  # The gap under the title bar comes from WINDOW_PADDING instead.
 
         self.titleBar = TitleBar(self)
         mainLayout.addWidget(self.titleBar)
 
         self.content = QWidget()
-        self.layout = QVBoxLayout(self.content)
-        self.layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.layout = QHBoxLayout(self.content)  # Colour picker on the left, palette controls on the right.
         mainLayout.addWidget(self.content)
 
-        self.layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.layout.setContentsMargins(*CONTENT_MARGINS)
+        self.layout.setContentsMargins(*WINDOW_PADDING)
         self.layout.setSpacing(0)
 
         self.color_picker = QColorDialog(self)
@@ -57,7 +60,7 @@ class MainWindow(QMainWindow):
         self.current_color = QColor("white")  # Start with a valid white base color for the initial palette.
         self.color_picker.setCurrentColor(self.current_color)  # Keep the picker and initial swatches in sync.
 
-        self.layout.addWidget(self.color_picker, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self.layout.addWidget(self.color_picker, 0, Qt.AlignmentFlag.AlignTop)
 
         if HIDE_PICKER_PREVIEW:
             # Qt exposes no option for this, so match its private preview class by name.
@@ -89,21 +92,29 @@ class MainWindow(QMainWindow):
                 btn.clicked.connect(self.on_custom_color_added)
                 break
 
-        palette_controls = QWidget()  # Hold the palette-mode label and dropdown together.
-        palette_controls_layout = QHBoxLayout(palette_controls)  # Keep the mode control on one compact row.
-        palette_controls_layout.setContentsMargins(0, 5, 0, 0)  # Add a little space below the color picker.
-        palette_controls_layout.addWidget(QLabel("Palette:"))  # Identify what the dropdown changes.
+        side = QWidget()  # Right of the picker, under Min/Close: everything that drives the palette.
+        side_layout = QVBoxLayout(side)
+        side_layout.setContentsMargins(0, 0, 0, 0)
+        side_layout.setSpacing(0)
+        side_layout.setAlignment(Qt.AlignmentFlag.AlignTop)  # Keep each block its natural height.
+
+        controls = QWidget()  # The palette dropdown with the eyedropper button beside it.
+        controls_layout = QHBoxLayout(controls)
+        controls_layout.setContentsMargins(0, 0, 0, 0)
+        controls_layout.setSpacing(GAP_TIGHT)
+        controls_layout.addWidget(QLabel("Palette:"))  # Identify what the dropdown changes.
         self.palette_mode = QComboBox()  # Let artists switch palette-generation approaches.
         self.palette_mode.addItems(PALETTE_MODES)  # Offer existing, softened, and color-wheel palettes.
         self.palette_mode.setToolTip("Current: existing palette; Editorial: muted analogous tones; Mathematical: triadic color harmony.")  # Explain each mode briefly.
-        palette_controls_layout.addWidget(self.palette_mode)  # Place the dropdown beside its label.
+        controls_layout.addWidget(self.palette_mode)  # Place the dropdown beside its label.
 
         self.pick_btn = QPushButton("Eyedropper")  # Sample a colour straight from the screen.
         self.pick_btn.setToolTip("Pick a colour from anywhere on screen.")
         self.pick_btn.clicked.connect(self.start_eyedropper)
-        palette_controls_layout.addWidget(self.pick_btn)
+        controls_layout.addWidget(self.pick_btn)  # Put the button next to the dropdown.
 
-        self.layout.addWidget(palette_controls, alignment=Qt.AlignmentFlag.AlignHCenter)  # Put palette controls above the swatch list.
+        side_layout.addWidget(controls)
+        side_layout.addSpacing(GAP_SECTION)
         self.palette_mode.currentTextChanged.connect(self.on_palette_mode_changed)  # Recompute swatches when the mode changes.
 
         # Removed redundant selected-color display; the Primary swatch shows the same color.
@@ -118,17 +129,16 @@ class MainWindow(QMainWindow):
 
         self.swatches = {}
 
-        swatch_widget = QWidget()
-        swatch_layout = QVBoxLayout(swatch_widget)  # Stack each swatch pair as a list row.
-        swatch_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)  # Keep the list centered below the picker.
-        swatch_layout.setContentsMargins(0, 5, 0, 0)  # Preserve the small top gap above the swatches.
-        swatch_layout.setSpacing(2)  # Keep neighboring list rows close together.
+        swatch_widget = QWidget()  # The generated colours, one row per role, stacked top to bottom.
+        swatch_layout = QVBoxLayout(swatch_widget)
+        swatch_layout.setContentsMargins(0, 0, 0, 0)
+        swatch_layout.setSpacing(GAP_ROW)  # Keep neighboring list rows close together.
 
         for role in PALETTE_ROLES:  # Build one label-preview pair for each palette role.
             item_widget = QWidget()  # Give this swatch its own horizontal row.
             item_layout = QHBoxLayout(item_widget)  # Place its label and preview side by side.
             item_layout.setContentsMargins(0, 0, 0, 0)  # Avoid extra padding around each pair.
-            item_layout.setSpacing(4)  # Keep a small gap between the text and color box.
+            item_layout.setSpacing(GAP_TIGHT)  # Keep a small gap between the text and color box.
 
             label = QLabel(f"{role}: #FFFFFF; RGB(255, 255, 255)")  # Keep role, hex, and RGB together on one line.
             label.setFixedWidth(SWATCH_LABEL_WIDTH)  # Give every label the same width so all color boxes line up.
@@ -141,7 +151,7 @@ class MainWindow(QMainWindow):
 
             item_layout.addWidget(label)  # Add role text first, matching the selected-color layout.
             item_layout.addWidget(preview)  # Put the color sample beside its text.
-            swatch_layout.addWidget(item_widget, alignment=Qt.AlignmentFlag.AlignCenter)  # Add one inline label-preview pair per list row.
+            swatch_layout.addWidget(item_widget)  # Add one inline label-preview pair per list row.
             self.swatches[role] = (label, preview)  # Store both widgets so the color update can change them.
 
             # Previous single-label swatch code, retained as commented reference:
@@ -155,7 +165,9 @@ class MainWindow(QMainWindow):
             # swatch_layout.addWidget(lbl)
             # self.swatches[role] = lbl
 
-        self.layout.addWidget(swatch_widget)
+        side_layout.addWidget(swatch_widget)
+        self.layout.addSpacing(GAP_PANEL)
+        self.layout.addWidget(side, 0, Qt.AlignmentFlag.AlignVCenter)  # Centred against the dialog's height, which is taller.
         self.update_color_preview(self.current_color)  # Populate the list with the default white palette.
 
     @staticmethod
@@ -262,7 +274,6 @@ class MainWindow(QMainWindow):
     def cancel_picked(self):
         if self.color_before_pick is not None:
             self.update_color_preview(self.color_before_pick)  # Put the committed palette back.
-
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

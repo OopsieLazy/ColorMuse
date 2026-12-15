@@ -1,0 +1,6 @@
+# Python build artifacts
+__pycache__/
+*.pyc
+
+# Local restore points, not part of the project
+snapshots/

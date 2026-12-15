@@ -1,0 +1,53 @@
+/* LeColorMuse chrome. Qt paints the picker field and colour wells itself, so QSS
+   only reaches the frames, fields and buttons around them. */
+
+QMainWindow, QWidget#titleBar {
+    background: #141417;
+}
+
+QLabel {
+    color: #e6e6e9;
+    background: transparent;
+}
+
+QColorDialog {
+    background: #1b1b1f;
+}
+
+QPushButton {
+    background: #2a2a31;
+    color: #e6e6e9;
+    border: 1px solid #3a3a44;
+    border-radius: 6px;
+    padding: 3px 10px;
+}
+
+QPushButton:hover  { background: #34343d; }
+QPushButton:pressed { background: #232329; }
+
+QSpinBox, QLineEdit, QComboBox {
+    background: #232329;
+    color: #e6e6e9;
+    border: 1px solid #3a3a44;
+    border-radius: 6px;
+    padding: 2px 6px;
+    selection-background-color: #4a6cf7;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 18px;
+}
+
+QComboBox QAbstractItemView {
+    background: #232329;
+    color: #e6e6e9;
+    border: 1px solid #3a3a44;
+    selection-background-color: #34343d;
+}
+
+QSpinBox::up-button, QSpinBox::down-button {
+    background: #2a2a31;
+    border: none;
+    width: 14px;
+}

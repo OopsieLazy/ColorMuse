@@ -79,9 +79,18 @@ Spacing follows the golden ratio, each step being the previous one × 1.618, sta
 
 The picker is added with `AlignTop`, the side panel with `AlignVCenter`, and the panel's own layout uses `AlignTop` so its two blocks keep their natural height. Without those flags the panel stretches to the picker's height and the rows spread out.
 
-**Branches (14 December 2026)**
+**Branches and publishing (14 December 2026)**
 
-The work is a stack of local branches, each holding one commit, newest last: `chore/ignore-build-artifacts`, `feat/lecolorMuse-rename`, `feat/palette-modes`, `feat/dark-theme`, `feat/eyedropper`, `refactor/ui-tokens`, `feat/palette-side-panel`, `docs/release-roadmap`, `fix/titlebar-button-padding`. Each branch builds on the one before it, and the last one matches the working tree. Merge them in that order with merge commits; squash-merging a stacked branch makes the next pull request show the earlier commits again. Nothing has been pushed.
+The work is a stack of ten branches, each holding one commit, newest last: `chore/ignore-build-artifacts`, `feat/lecolorMuse-rename`, `feat/palette-modes`, `feat/dark-theme`, `feat/eyedropper`, `refactor/ui-tokens`, `feat/palette-side-panel`, `docs/release-roadmap`, `fix/titlebar-button-padding`, `docs/handoff-status`. Each branch builds on the one before it. All ten are pushed to `origin` (github.com/OopsieLazy/ColorMuse); `main` there is still at the merge of pull request #1. No pull requests have been opened yet. Open one per branch and merge in the order above with merge commits; squash-merging a stacked branch makes the next pull request show the earlier commits again. The GitHub command-line tool is not installed, so pull requests are opened in the browser.
+
+**Running and checking**
+
+- Run with `python main.py` on Windows with PyQt6 installed.
+- Headless check: set `QT_QPA_PLATFORM=offscreen`, create `MainWindow`, call `show()` and `app.processEvents()`. Offscreen fonts differ from Windows, so its window is much wider; trust it for behaviour, not for size.
+- To test the eyedropper headlessly, replace `eyedropper.image` with a filled `QImage` and send `QMouseEvent` and `QKeyEvent` objects through `QApplication.sendEvent`.
+- Real-font layout without opening a window: create `MainWindow` on the normal platform, call `ensurePolished()`, `adjustSize()` and `window.layout.activate()`, then `setGeometry(widget.rect())` on every nested layout. `window.grab()` then renders it.
+- `MainWindow` keeps its content layout in `self.layout`, so `window.layout()` raises `TypeError`; call `QWidget.layout(window)` instead.
+- Every feature commit in the stack was checked this way: it imports, builds the window, switches palette mode and, where present, runs the eyedropper preview and cancel path. The title bar commit was checked by measurement and render only.
 
 **Eyedropper flow**
 
@@ -103,11 +112,26 @@ The work is a stack of local branches, each holding one commit, newest last: `ch
 
 - All automated checks ran headless (`QT_QPA_PLATFORM=offscreen`), except the layout numbers above; real-display screen grab, DPI scaling, and multi-monitor picking are unverified. The overlay covers only the monitor the pick starts on.
 - Hover regenerates the palette on every changed pixel; throttle if palette maths gets heavier.
-- `__pycache__` artifacts are untracked/uncommitted noise.
+- Whether the frameless window can be resized by dragging has not been checked.
+- `__pycache__/`, `*.pyc` and `snapshots/` are ignored by `.gitignore`; `.idea/` is still tracked and was left alone.
+
+**Open questions for the user**
+
+- Centring: the side panel is centred vertically against the picker. The dropdown and Eyedropper button already span the panel's full width because `Palette:` is in the same line, so centring only those two would mean moving the label. The user was asked which was meant and has not answered.
+- The centred panel, the title bar padding and the eyedropper have only been measured and rendered by an agent, never seen on a real screen.
+- The ten pull requests still have to be opened and merged by the user.
+
+**How the user likes to work**
+
+- Any value that changes the look goes in a token block at the top of its file.
+- Change only what was asked. Unrequested layout changes were rejected every time: a stock light dialog, a two-column swatch row, and a palette dropdown stacked over the Eyedropper button.
+- Keep research and reports in the conversation rather than in new documents; this roadmap is the exception.
+- Take a file snapshot in `snapshots/` before a risky change.
+- Split work into small commits on separate branches, and ask before pushing or merging.
 
 **Restore point**
 
-- `snapshots/2026-12-14_good-build/` holds `main.py`, `eyedropper.py`, `titlebar_module.py`, `style.qss`, `README`, `roadmap.md` as they were before the overlay palette strip and the side-panel layout were added (600 px window, Palette/Eyedropper row and five stacked swatch rows below the picker, hex block centred under the magnifier). Copy those files back to undo everything after it. It is a plain file copy, not a commit, and the folder is untracked.
+- `snapshots/2026-12-14_good-build/` holds `main.py`, `eyedropper.py`, `titlebar_module.py`, `style.qss`, `README`, `roadmap.md` as they were before the overlay palette strip and the side-panel layout were added (600 px window, Palette/Eyedropper row and five stacked swatch rows below the picker, hex block centred under the magnifier). Copy those files back to undo everything after it. It is a plain file copy, not a commit, and the folder is ignored by `.gitignore`. The branches above are finer restore points: each is one working state.
 
 **Next feature steps** (from the sequence above): value ladder + painting role names + click-to-copy hex.
 

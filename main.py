@@ -3,7 +3,10 @@ import sys
 from PyQt6.QtWidgets import *
 from PyQt6.QtCore import *
 from titlebar_module import TitleBar #import the imrpved titlebar
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QPalette
+from pathlib import Path
+
+HIDE_PICKER_PREVIEW = True  # Qt's dialog draws its own colour preview; set False to show it.
 
 
 class MainWindow(QMainWindow):
@@ -45,6 +48,28 @@ class MainWindow(QMainWindow):
         self.color_picker.setCurrentColor(self.current_color)  # Keep the picker and initial swatches in sync.
 
         self.layout.addWidget(self.color_picker, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        if HIDE_PICKER_PREVIEW:
+            # Qt exposes no option for this, so match its private preview class by name.
+            # shortcut: private class name, revisit if a Qt upgrade stops hiding it.
+            for frame in self.color_picker.findChildren(QFrame):
+                if frame.metaObject().className() == "QtPrivate::QColorShowLabel":
+                    frame.hide()
+
+        # Qt paints the picker frame and luminance marker from the palette, so the dark
+        # sheet would leave a light strip down the bar. Give those two widgets dark roles.
+        picker_palette = QPalette()
+        for role, value in (
+            (QPalette.ColorRole.Window, "#1b1b1f"), (QPalette.ColorRole.WindowText, "#1b1b1f"),
+            (QPalette.ColorRole.Base, "#1b1b1f"), (QPalette.ColorRole.Text, "#e6e6e9"),
+            (QPalette.ColorRole.Button, "#232329"), (QPalette.ColorRole.Light, "#3a3a44"),
+            (QPalette.ColorRole.Midlight, "#2a2a31"), (QPalette.ColorRole.Mid, "#232329"),
+            (QPalette.ColorRole.Dark, "#141417"), (QPalette.ColorRole.Shadow, "#0d0d10"),
+        ):
+            picker_palette.setColor(role, QColor(value))
+        for widget in self.color_picker.findChildren(QWidget):
+            if widget.metaObject().className() in ("QtPrivate::QColorPicker", "QtPrivate::QColorLuminancePicker"):
+                widget.setPalette(picker_palette)
         self.initial_custom = [QColorDialog.customColor(i) for i in range(QColorDialog.customCount())]
         self.color_picker.currentColorChanged.connect(self.update_color_preview)
 
@@ -200,6 +225,7 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setStyleSheet(Path(__file__).with_name("style.qss").read_text(encoding="utf-8"))
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

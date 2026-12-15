@@ -3,6 +3,8 @@ import sys
 from PyQt6.QtWidgets import *
 from PyQt6.QtCore import *
 from titlebar_module import TitleBar #import the imrpved titlebar
+from PyQt6.QtGui import QColor
+
 
 class MainWindow(QMainWindow):
     customColorsUpdated = pyqtSignal(list)
@@ -39,6 +41,8 @@ class MainWindow(QMainWindow):
         self.color_picker.setOption(QColorDialog.ColorDialogOption.NoButtons, True)
         self.color_picker.setOption(QColorDialog.ColorDialogOption.DontUseNativeDialog, True)
         self.color_picker.setOptions(QColorDialog.ColorDialogOption.NoButtons)
+        self.current_color = QColor("white")  # Start with a valid white base color for the initial palette.
+        self.color_picker.setCurrentColor(self.current_color)  # Keep the picker and initial swatches in sync.
 
         self.layout.addWidget(self.color_picker, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.initial_custom = [QColorDialog.customColor(i) for i in range(QColorDialog.customCount())]
@@ -50,21 +54,108 @@ class MainWindow(QMainWindow):
                 btn.clicked.connect(self.on_custom_color_added)
                 break
 
-        self.color_label = QLabel("No color selected")
-        self.color_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.color_preview = QLabel()
-        self.color_preview.setFixedSize(16, 16)
-        self.color_preview.setStyleSheet("""
-                      border: 1px solid black;
-                      background: white;
-                  """)
-        info_widget = QWidget()
-        info_layout = QHBoxLayout(info_widget)
-        info_layout.setContentsMargins(0, 0, 0, 0)
-        info_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        info_layout.addWidget(self.color_label)
-        info_layout.addWidget(self.color_preview)
-        self.layout.addWidget(info_widget,alignment=Qt.AlignmentFlag.AlignHCenter)
+        palette_controls = QWidget()  # Hold the palette-mode label and dropdown together.
+        palette_controls_layout = QHBoxLayout(palette_controls)  # Keep the mode control on one compact row.
+        palette_controls_layout.setContentsMargins(0, 5, 0, 0)  # Add a little space below the color picker.
+        palette_controls_layout.addWidget(QLabel("Palette:"))  # Identify what the dropdown changes.
+        self.palette_mode = QComboBox()  # Let artists switch palette-generation approaches.
+        self.palette_mode.addItems(["Current", "Editorial", "Mathematical"])  # Offer existing, softened, and color-wheel palettes.
+        self.palette_mode.setToolTip("Current: existing palette; Editorial: muted analogous tones; Mathematical: triadic color harmony.")  # Explain each mode briefly.
+        palette_controls_layout.addWidget(self.palette_mode)  # Place the dropdown beside its label.
+
+        self.layout.addWidget(palette_controls, alignment=Qt.AlignmentFlag.AlignHCenter)  # Put palette controls above the swatch list.
+        self.palette_mode.currentTextChanged.connect(self.on_palette_mode_changed)  # Recompute swatches when the mode changes.
+
+        # Removed redundant selected-color display; the Primary swatch shows the same color.
+        # self.color_label = QLabel("Selected: #FFFFFF; RGB(255, 255, 255)")
+        # self.color_preview = QLabel()
+        # self.color_preview.setFixedSize(16, 16)
+        # info_widget = QWidget()
+        # info_layout = QHBoxLayout(info_widget)
+        # info_layout.addWidget(self.color_label)
+        # info_layout.addWidget(self.color_preview)
+        # self.layout.addWidget(info_widget, alignment=Qt.AlignmentFlag.AlignHCenter)
+
+        self.swatches = {}
+
+        swatch_widget = QWidget()
+        swatch_layout = QVBoxLayout(swatch_widget)  # Stack each swatch pair as a list row.
+        swatch_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)  # Keep the list centered below the picker.
+        swatch_layout.setContentsMargins(0, 5, 0, 0)  # Preserve the small top gap above the swatches.
+        swatch_layout.setSpacing(2)  # Keep neighboring list rows close together.
+
+        for role in ["Primary", "Accent", "Secondary", "Light", "Dark"]:  # Build one label-preview pair for each palette role.
+            item_widget = QWidget()  # Give this swatch its own horizontal row.
+            item_layout = QHBoxLayout(item_widget)  # Place its label and preview side by side.
+            item_layout.setContentsMargins(0, 0, 0, 0)  # Avoid extra padding around each pair.
+            item_layout.setSpacing(4)  # Keep a small gap between the text and color box.
+
+            label = QLabel(f"{role}: #FFFFFF; RGB(255, 255, 255)")  # Keep role, hex, and RGB together on one line.
+            label.setFixedWidth(220)  # Give every label the same width so all color boxes line up.
+            label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)  # Align text toward the shared preview column.
+            label.setWordWrap(False)  # Prevent Qt from splitting the value onto another line.
+
+            preview = QLabel()  # Use a separate widget for the color sample.
+            preview.setFixedSize(16, 16)  # Keep every color box the same compact size.
+            preview.setStyleSheet("border: 1px solid black; background: white;")  # Match the selected-color preview border.
+
+            item_layout.addWidget(label)  # Add role text first, matching the selected-color layout.
+            item_layout.addWidget(preview)  # Put the color sample beside its text.
+            swatch_layout.addWidget(item_widget, alignment=Qt.AlignmentFlag.AlignCenter)  # Add one inline label-preview pair per list row.
+            self.swatches[role] = (label, preview)  # Store both widgets so the color update can change them.
+
+            # Previous single-label swatch code, retained as commented reference:
+            # lbl = QLabel(role)
+            # lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            # lbl.setFixedSize(16, 16)
+            # lbl.setStyleSheet(f"""
+            #     border: 1px solid black;
+            #     background-color: {self.update_color_preview};
+            # """)
+            # swatch_layout.addWidget(lbl)
+            # self.swatches[role] = lbl
+
+        self.layout.addWidget(swatch_widget)
+        self.update_color_preview(self.current_color)  # Populate the list with the default white palette.
+
+    @staticmethod
+    def generate_palette(color, mode="Current"):
+        h, s, v, a = color.getHsv()
+
+        if h < 0:
+            h = 0
+
+        def from_hsv(hue, saturation=s, value=v):  # Clamp generated channels to valid HSV ranges.
+            return QColor.fromHsv(
+                int(hue) % 360,
+                max(0, min(255, int(saturation))),
+                max(0, min(255, int(value))),
+                a,
+            )
+
+        if mode == "Editorial":
+            accent = from_hsv(h + 24, s * 0.65, min(255, v + 12))  # Keep accents nearby and less saturated.
+            secondary = from_hsv(h - 24, s * 0.55, max(0, v - 8))  # Use a second muted neighboring hue.
+            light = from_hsv(h, s * 0.25, v + (255 - v) * 0.5)  # Make a softer, less saturated highlight.
+            dark = from_hsv(h, s * 0.75, v * 0.55)  # Make a subdued shadow in the base hue.
+        elif mode == "Mathematical":
+            accent = from_hsv(h + 120)  # Use the first exact triadic hue.
+            secondary = from_hsv(h + 240)  # Use the second exact triadic hue.
+            light = color.lighter(130)  # Keep the standard lighter variant.
+            dark = color.darker(130)  # Keep the standard darker variant.
+        else:
+            accent = from_hsv(h + 180)  # Preserve the existing complementary accent.
+            secondary = from_hsv(h + 137.5)  # Preserve the existing golden-angle secondary hue.
+            light = color.lighter(130)  # Preserve the existing highlight calculation.
+            dark = color.darker(130)  # Preserve the existing shadow calculation.
+
+        return {
+            "Primary": color,
+            "Accent": accent,
+            "Secondary": secondary,
+            "Light": light,
+            "Dark": dark,
+        }
 
     def on_custom_color_added(self):
         custom_colors = [
@@ -73,28 +164,42 @@ class MainWindow(QMainWindow):
         self.customColorsUpdated.emit(custom_colors)
 
     def update_color_preview(self, color):
-        if not color.isValid():
-            self.color_label.setText("No color selected")
-            self.color_preview.setStyleSheet("""
-                border: 1px solid black;
-                background: white;
-            """)
+
+        if not color.isValid():  # Ignore invalid selections and leave the palette unchanged.
             return
 
-        hex_value = color.name().upper()
+        self.current_color = QColor(color)  # Remember the base color for palette-mode changes.
+        # Removed redundant selected-color updates; the Primary swatch is updated below.
 
-        self.color_label.setText(
-            f"{hex_value} | RGB({color.red()}, {color.green()}, {color.blue()})"
-        )
+        palette = self.generate_palette(color, self.palette_mode.currentText())  # Generate swatches using the selected approach.
 
-        self.color_preview.setStyleSheet(f"""
-            border: 1px solid black;
-            background-color: {hex_value};
-        """)
+        for role, swatch_color in palette.items():
+            label, preview = self.swatches[role]  # Retrieve the text and sample widgets for this role.
+            label.setText(f"{role}: {swatch_color.name().upper()}; RGB({swatch_color.red()}, {swatch_color.green()}, {swatch_color.blue()})")  # Update all value parts inline on one line.
+            preview.setStyleSheet(f"border: 1px solid black; background-color: {swatch_color.name()};")  # Keep every palette preview border identical.
+
+        # Previous combined-label-and-background update code, retained for reference:
+        # text_color = (
+        #     "white"
+        #     if swatch_color.lightness() < 128
+        #     else "black"
+        # )
+        # self.swatches[role].setText(
+        #     f"{role}\n{swatch_color.name().upper()}"
+        # )
+        # self.swatches[role].setStyleSheet(f"""
+        #     background-color: {swatch_color.name()};
+        #     color: {text_color};
+        #     border: 1px solid #888;
+        #     font-weight: bold;
+        # """)
+
+    def on_palette_mode_changed(self, _mode):
+        if self.current_color.isValid():  # Rebuild the palette only after a base color exists.
+            self.update_color_preview(self.current_color)  # Apply the newly selected palette approach.
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    # app.setStyleSheet(qss_style_default)
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

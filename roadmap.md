@@ -67,13 +67,13 @@ Keep LeColorMuse and LeMuse as separate projects with separate descriptions and 
 
 - `main.py` — PyQt6 window, `QColorDialog` embedded as a widget, palette modes, swatch rows, eyedropper wiring. Editable UI tokens sit at the top: `GOLDEN_RATIO`, `GAP_TIGHT` (the other gaps derive from it: `GAP_ROW`, `GAP_SECTION`, `GAP_PANEL`), `WINDOW_PADDING`, `SWATCH_LABEL_WIDTH`, `SWATCH_PREVIEW_SIZE`, `SWATCH_BORDER`, `PALETTE_MODES`, `PALETTE_ROLES` (top to bottom; must match `generate_palette()` keys), `HIDE_PICKER_PREVIEW`. There is no window-size token: the window opens at its content size.
 - `eyedropper.py` — full-screen overlay over a frozen screen grab, magnifier loupe, hex strip, live palette strip. All look/layout tokens are at the top (`LOUPE_*`, `SHOW_HEX_BAR`, `BAR_*`, `HEX_*`, `SWATCH_*`, `SHOW_PALETTE_STRIP`, `STRIP_CHIP_*`, `CROSSHAIR_*`, `RING_COLOR`). `hex_font()` shrinks the font if the hex would overflow.
-- `titlebar_module.py` — frameless title bar, label “LeColorMuse”.
+- `titlebar_module.py` — frameless title bar, label “LeColorMuse”. Tokens: `TITLE_BAR_PADDING` (8 px left, top and right, so Min/Close clear the window edge) and `TITLE_BAR_HEIGHT`.
 - `style.qss` — dark chrome stylesheet loaded in `main.py` `__main__` only. It cannot style `QColorDialog` internals.
 - `README` — public description plus the “Using the palettes in other apps” plugin findings.
 
 **Window layout (14 December 2026)**
 
-The content is one row. The colour picker is on the left. On the right, a side panel holds `Palette:` + dropdown + Eyedropper button in one line, then the five swatch rows stacked (`PALETTE_ROLES` order). The panel is shorter than the picker, so it is centred vertically against it: 122 px above and 122 px below, rather than all the empty space underneath. The side panel's right edge lines up with the Close button. There is no fixed window size: it opens at its content size, 779×413 px with real fonts (the original stacked layout was 600×536 px). A two-column row under the picker was tried in between (664×471 px) and rejected.
+The content is one row. The colour picker is on the left. On the right, a side panel holds `Palette:` + dropdown + Eyedropper button in one line, then the five swatch rows stacked (`PALETTE_ROLES` order). The panel is shorter than the picker, so it is centred vertically against it: 122 px above and 122 px below, rather than all the empty space underneath. The side panel's right edge lines up with the Close button. There is no fixed window size: it opens at its content size, 779×421 px with real fonts (the original stacked layout was 600×536 px). A two-column row under the picker was tried in between (664×471 px) and rejected.
 
 Spacing follows the golden ratio, each step being the previous one × 1.618, starting from `GAP_TIGHT` = 3: 3 px label to chip and between the controls, 5 px between swatch rows and under the title bar, 8 px controls to swatches and as window padding, 13 px picker to side panel. Measured with real fonts on a laid-out but never shown window.
 
@@ -81,7 +81,7 @@ The picker is added with `AlignTop`, the side panel with `AlignVCenter`, and the
 
 **Branches (14 December 2026)**
 
-The work is a stack of local branches, each holding one commit, newest last: `chore/ignore-build-artifacts`, `feat/lecolorMuse-rename`, `feat/palette-modes`, `feat/dark-theme`, `feat/eyedropper`, `refactor/ui-tokens`, `feat/palette-side-panel`, `docs/release-roadmap`. Each branch builds on the one before it, and the last one matches the working tree. Merge them in that order with merge commits; squash-merging a stacked branch makes the next pull request show the earlier commits again. Nothing has been pushed.
+The work is a stack of local branches, each holding one commit, newest last: `chore/ignore-build-artifacts`, `feat/lecolorMuse-rename`, `feat/palette-modes`, `feat/dark-theme`, `feat/eyedropper`, `refactor/ui-tokens`, `feat/palette-side-panel`, `docs/release-roadmap`, `fix/titlebar-button-padding`. Each branch builds on the one before it, and the last one matches the working tree. Merge them in that order with merge commits; squash-merging a stacked branch makes the next pull request show the earlier commits again. Nothing has been pushed.
 
 **Eyedropper flow**
 

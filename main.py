@@ -7,7 +7,16 @@ from eyedropper import Eyedropper  # Screen colour sampler.
 from PyQt6.QtGui import QColor, QPalette
 from pathlib import Path
 
+# --- UI: edit freely -------------------------------------------------------------
+WINDOW_WIDTH = 600          # fixed width of the frameless window
+CONTENT_MARGINS = (4, 0, 4, 4)
+SWATCH_LABEL_WIDTH = 220    # keeps the colour chips in one column
+SWATCH_PREVIEW_SIZE = 16
+SWATCH_BORDER = "#3a3a44"
+PALETTE_MODES = ["Current", "Editorial", "Mathematical"]
+PALETTE_ROLES = ["Primary", "Accent", "Secondary", "Light", "Dark"]  # Must match generate_palette()'s keys.
 HIDE_PICKER_PREVIEW = True  # Qt's dialog draws its own colour preview; set False to show it.
+# ---------------------------------------------------------------------------------
 
 
 class MainWindow(QMainWindow):
@@ -16,7 +25,7 @@ class MainWindow(QMainWindow):
     def __init__(self, *args, **kwargs):
         super().__init__( *args, **kwargs)
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
-        self.setFixedWidth(600)
+        self.setFixedWidth(WINDOW_WIDTH)
         self.thread = ''
         self.ret_dir = ''
         self.dir_search = QFileDialog(self)
@@ -37,7 +46,7 @@ class MainWindow(QMainWindow):
         mainLayout.addWidget(self.content)
 
         self.layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.layout.setContentsMargins(4,0,4,4)
+        self.layout.setContentsMargins(*CONTENT_MARGINS)
         self.layout.setSpacing(0)
 
         self.color_picker = QColorDialog(self)
@@ -85,7 +94,7 @@ class MainWindow(QMainWindow):
         palette_controls_layout.setContentsMargins(0, 5, 0, 0)  # Add a little space below the color picker.
         palette_controls_layout.addWidget(QLabel("Palette:"))  # Identify what the dropdown changes.
         self.palette_mode = QComboBox()  # Let artists switch palette-generation approaches.
-        self.palette_mode.addItems(["Current", "Editorial", "Mathematical"])  # Offer existing, softened, and color-wheel palettes.
+        self.palette_mode.addItems(PALETTE_MODES)  # Offer existing, softened, and color-wheel palettes.
         self.palette_mode.setToolTip("Current: existing palette; Editorial: muted analogous tones; Mathematical: triadic color harmony.")  # Explain each mode briefly.
         palette_controls_layout.addWidget(self.palette_mode)  # Place the dropdown beside its label.
 
@@ -115,20 +124,20 @@ class MainWindow(QMainWindow):
         swatch_layout.setContentsMargins(0, 5, 0, 0)  # Preserve the small top gap above the swatches.
         swatch_layout.setSpacing(2)  # Keep neighboring list rows close together.
 
-        for role in ["Primary", "Accent", "Secondary", "Light", "Dark"]:  # Build one label-preview pair for each palette role.
+        for role in PALETTE_ROLES:  # Build one label-preview pair for each palette role.
             item_widget = QWidget()  # Give this swatch its own horizontal row.
             item_layout = QHBoxLayout(item_widget)  # Place its label and preview side by side.
             item_layout.setContentsMargins(0, 0, 0, 0)  # Avoid extra padding around each pair.
             item_layout.setSpacing(4)  # Keep a small gap between the text and color box.
 
             label = QLabel(f"{role}: #FFFFFF; RGB(255, 255, 255)")  # Keep role, hex, and RGB together on one line.
-            label.setFixedWidth(220)  # Give every label the same width so all color boxes line up.
+            label.setFixedWidth(SWATCH_LABEL_WIDTH)  # Give every label the same width so all color boxes line up.
             label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)  # Align text toward the shared preview column.
             label.setWordWrap(False)  # Prevent Qt from splitting the value onto another line.
 
             preview = QLabel()  # Use a separate widget for the color sample.
-            preview.setFixedSize(16, 16)  # Keep every color box the same compact size.
-            preview.setStyleSheet("border: 1px solid black; background: white;")  # Match the selected-color preview border.
+            preview.setFixedSize(SWATCH_PREVIEW_SIZE, SWATCH_PREVIEW_SIZE)  # Keep every color box the same compact size.
+            preview.setStyleSheet(f"border: 1px solid {SWATCH_BORDER}; background: white;")  # Match the sheet's edge colour.
 
             item_layout.addWidget(label)  # Add role text first, matching the selected-color layout.
             item_layout.addWidget(preview)  # Put the color sample beside its text.
@@ -207,7 +216,7 @@ class MainWindow(QMainWindow):
         for role, swatch_color in palette.items():
             label, preview = self.swatches[role]  # Retrieve the text and sample widgets for this role.
             label.setText(f"{role}: {swatch_color.name().upper()}; RGB({swatch_color.red()}, {swatch_color.green()}, {swatch_color.blue()})")  # Update all value parts inline on one line.
-            preview.setStyleSheet(f"border: 1px solid black; background-color: {swatch_color.name()};")  # Keep every palette preview border identical.
+            preview.setStyleSheet(f"border: 1px solid {SWATCH_BORDER}; background-color: {swatch_color.name()};")  # Keep every palette preview border identical.
 
         # Previous combined-label-and-background update code, retained for reference:
         # text_color = (

@@ -2,3 +2,17 @@ LeColorMuse is a small desktop tool for exploring colour palettes.
 
 The goal is to make it quick to experiment with colour relationships and find
 useful starting points for artwork.
+
+## Using the palettes in other apps
+
+LeColorMuse is not a plugin. Adobe (UXP), DaVinci Resolve (scripting/OFX) and
+Krita (Python) each need an adapter built in that host's own SDK. Until one
+exists, keep LeColorMuse on top and either sample it with a host that can pick
+colours from the screen or paste the hex value. Hosts whose eyedropper only
+samples their own canvas, such as Resolve's viewer, cannot use it that way.
+
+One converter cannot produce all of them: Adobe plugins are UXP (JavaScript)
+packages, Resolve extensions are OFX (C++) or its Lua/Python scripting API, and
+Krita plugins are Python. Only the palette logic and data format are shareable,
+with a thin adapter per host; a scaffold can generate the UXP and Krita
+skeletons, but not a working OFX plugin.

@@ -3,6 +3,7 @@ import sys
 from PyQt6.QtWidgets import *
 from PyQt6.QtCore import *
 from titlebar_module import TitleBar #import the imrpved titlebar
+from eyedropper import Eyedropper  # Screen colour sampler.
 from PyQt6.QtGui import QColor, QPalette
 from pathlib import Path
 
@@ -87,6 +88,11 @@ class MainWindow(QMainWindow):
         self.palette_mode.addItems(["Current", "Editorial", "Mathematical"])  # Offer existing, softened, and color-wheel palettes.
         self.palette_mode.setToolTip("Current: existing palette; Editorial: muted analogous tones; Mathematical: triadic color harmony.")  # Explain each mode briefly.
         palette_controls_layout.addWidget(self.palette_mode)  # Place the dropdown beside its label.
+
+        self.pick_btn = QPushButton("Eyedropper")  # Sample a colour straight from the screen.
+        self.pick_btn.setToolTip("Pick a colour from anywhere on screen.")
+        self.pick_btn.clicked.connect(self.start_eyedropper)
+        palette_controls_layout.addWidget(self.pick_btn)
 
         self.layout.addWidget(palette_controls, alignment=Qt.AlignmentFlag.AlignHCenter)  # Put palette controls above the swatch list.
         self.palette_mode.currentTextChanged.connect(self.on_palette_mode_changed)  # Recompute swatches when the mode changes.
@@ -218,10 +224,36 @@ class MainWindow(QMainWindow):
         #     border: 1px solid #888;
         #     font-weight: bold;
         # """)
+        return palette  # The eyedropper strip shows the same values it gets from here.
 
     def on_palette_mode_changed(self, _mode):
         if self.current_color.isValid():  # Rebuild the palette only after a base color exists.
             self.update_color_preview(self.current_color)  # Apply the newly selected palette approach.
+
+    def start_eyedropper(self):
+        self.color_before_pick = self.current_color  # Restored if the pick is cancelled.
+        self.eyedropper = Eyedropper()  # The window stays visible so its own colours can be sampled too.
+        self.eyedropper.set_palette(self.current_palette().values())  # Start from the committed palette.
+        self.eyedropper.hovered.connect(self.preview_picked)
+        self.eyedropper.picked.connect(self.apply_picked)
+        self.eyedropper.cancelled.connect(self.cancel_picked)
+        self.eyedropper.show()
+
+    def current_palette(self):
+        return self.generate_palette(self.current_color, self.palette_mode.currentText())
+
+    def preview_picked(self, color):
+        if color.isValid():
+            # The overlay hides the main window, so the live preview has to be drawn inside it.
+            self.eyedropper.set_palette(self.update_color_preview(color).values())
+
+    def apply_picked(self, color):
+        self.color_picker.setCurrentColor(color)  # Commits and rebuilds the palette through the normal signal.
+
+    def cancel_picked(self):
+        if self.color_before_pick is not None:
+            self.update_color_preview(self.color_before_pick)  # Put the committed palette back.
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)

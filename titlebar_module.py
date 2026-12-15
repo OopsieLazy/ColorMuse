@@ -13,7 +13,7 @@ class TitleBar(QWidget):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(8, 0, 8, 0)
 
-        self.title = QLabel("DwnLoader")
+        self.title = QLabel("LeColorMuse")
         layout.addWidget(self.title)
 
         layout.addStretch()
